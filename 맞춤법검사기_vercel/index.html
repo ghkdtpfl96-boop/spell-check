@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>맞춤법 검사기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/webfontworld/NanumSquareRound/NanumSquareRound.css">
+<style>
+:root{
+  --sky-light:#EAF5FC; --sky-base:#BFE0F2; --sky-deep:#A2D2EC;
+  --cloud:#fff;
+  --grass-light:#A4C63A; --grass-base:#7CA82A; --grass-deep:#547E1E;
+  --ink:#1A1A1A; --ink-soft:#4A4A4A;
+  --err-spell:#E8613C; --err-space:#F2B705; --err-grammar:#3A9BD4; --suggest:#7CA82A;
+  --grad-sky:linear-gradient(180deg,#EAF5FC 0%,#A2D2EC 100%);
+  --grad-grass:linear-gradient(180deg,#A4C63A 0%,#547E1E 100%);
+  --r-sm:12px; --r-md:20px; --r-lg:28px; --r-xl:40px; --r-pill:999px;
+  --bd:3px solid var(--ink); --bd-thin:2px solid var(--ink);
+  --sh:4px 4px 0 var(--ink);
+  --font-title:"NanumSquareRound","Pretendard",system-ui,sans-serif;
+  --font-body:"Pretendard",system-ui,-apple-system,"맑은 고딕",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font-body); color:var(--ink);
+  min-height:100vh; background:var(--grad-sky) fixed;
+  position:relative; overflow-x:hidden;
+}
+/* 잔디 언덕 */
+.hill{position:fixed;left:0;right:0;bottom:0;height:170px;z-index:0;pointer-events:none}
+.hill svg{width:100%;height:100%;display:block}
+/* 구름 장식 */
+/* 하늘의 해·구름 · 동산의 집/나무/강아지 (SVG 심볼 재사용) */
+.deco{position:fixed;z-index:1;pointer-events:none;height:auto;display:block}
+.c1{top:74px;left:6%;width:118px}
+.c2{top:138px;right:9%;width:92px}
+.c3{top:214px;left:4%;width:84px}
+.c4{top:250px;right:6%;width:74px}
+.sun{top:22px;right:4%;width:104px;transform-origin:center;
+  animation:sunpulse 4.5s ease-in-out infinite}
+@keyframes sunpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.house{bottom:60px;left:5%;width:120px}
+.dog{bottom:56px;left:12%;width:96px}
+.t1{bottom:56px;left:35%;width:96px}
+.t2{bottom:62px;left:46%;width:66px}
+.t3{bottom:38px;right:14%;width:100px}
+.t4{bottom:48px;right:28%;width:70px}
+@media(max-width:720px){
+  .sun{width:80px}.house{width:98px}.dog{width:78px;left:27%}
+  .t2,.t4{display:none}.t1{left:42%;width:80px}.t3{width:82px}}
+
+.wrap{position:relative;z-index:2;max-width:960px;margin:0 auto;
+  padding:28px 20px 210px}
+
+/* 헤더 pill */
+.header{display:flex;align-items:center;gap:12px;background:var(--cloud);
+  border:var(--bd);border-radius:var(--r-pill);box-shadow:var(--sh);
+  padding:12px 22px;margin-bottom:22px}
+.logo{width:40px;height:40px;border-radius:50%;background:var(--grad-grass);
+  border:var(--bd);display:grid;place-items:center;flex:0 0 auto}
+.logo svg{width:22px;height:22px}
+.header h1{font-family:var(--font-title);font-size:24px;margin:0;font-weight:800}
+.header .sub{margin-left:auto;color:var(--ink-soft);font-size:13px}
+
+/* 카드 공통 */
+.card{background:var(--cloud);border:var(--bd);border-radius:var(--r-lg);
+  box-shadow:var(--sh);padding:20px 22px;margin-bottom:20px}
+.card h2{font-family:var(--font-title);font-size:18px;margin:0 0 14px;font-weight:800;
+  display:flex;align-items:center;gap:8px}
+.badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;
+  border:var(--bd-thin);border-radius:var(--r-pill);background:var(--sky-light);
+  font-size:12px;font-weight:800}
+
+/* 입력 */
+textarea#text{width:100%;min-height:120px;resize:vertical;font-family:var(--font-body);
+  font-size:16px;line-height:1.7;color:var(--ink);padding:16px;background:#fbfdff;
+  border:var(--bd);border-radius:var(--r-md);outline:none}
+textarea#text:focus{border-color:var(--err-grammar);box-shadow:0 0 0 3px #cfe6f6}
+.hilltop{height:10px;border-radius:var(--r-pill);background:var(--grad-sky);
+  border:var(--bd-thin);margin-bottom:12px}
+
+/* 컨트롤 */
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.chips{display:flex;gap:6px;background:var(--sky-light);border:var(--bd-thin);
+  border-radius:var(--r-pill);padding:4px}
+.chip{border:none;background:transparent;font-family:var(--font-body);font-weight:700;
+  font-size:14px;color:var(--ink);padding:6px 14px;border-radius:var(--r-pill);cursor:pointer}
+.chip.on{background:var(--cloud);border:var(--bd-thin);box-shadow:2px 2px 0 var(--ink)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);
+  cursor:pointer;user-select:none}
+.toggle input{width:18px;height:18px;accent-color:var(--grass-base)}
+.spacer{flex:1}
+.btn{font-family:var(--font-title);font-weight:800;font-size:16px;cursor:pointer;
+  border:var(--bd);border-radius:var(--r-pill);padding:12px 26px;transition:.12s}
+.btn:active{transform:translate(2px,2px);box-shadow:none!important}
+.btn-primary{background:var(--grad-grass);color:#fff;box-shadow:var(--sh)}
+.btn-primary:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.btn-primary:disabled{background:#c9cfbf;cursor:default;transform:none;box-shadow:var(--sh)}
+.btn-ghost{background:var(--cloud);color:var(--ink);box-shadow:var(--sh);
+  padding:10px 18px;font-size:14px}
+.btn-ghost:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+
+/* 결과 두 칸 */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+.result{min-height:120px}
+.side{width:6px;border-radius:var(--r-pill);align-self:stretch}
+
+/* 교정 항목 */
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:2px dashed #e4e7ea}
+.item:last-child{border-bottom:none}
+.dot{width:14px;height:14px;border-radius:50%;border:var(--bd-thin);margin-top:4px;flex:0 0 auto}
+.item .body{flex:1}
+.org{color:var(--err-spell);font-weight:800;text-decoration:underline wavy var(--err-spell)}
+.arrow{color:var(--ink-soft);margin:0 6px}
+.sug{color:var(--grass-deep);font-weight:800}
+.msg{color:var(--ink-soft);font-size:13px;margin-top:4px;line-height:1.6}
+.empty{color:var(--ink-soft);text-align:center;padding:20px 0}
+
+/* 최종 */
+.fixed-box{background:#f2f9ea;border:var(--bd);border-radius:var(--r-md);
+  padding:16px 18px;font-size:18px;font-weight:700;line-height:1.7;position:relative}
+.copy{position:absolute;top:10px;right:10px}
+.cross{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.cbadge{border:var(--bd-thin);border-radius:var(--r-pill);padding:8px 14px;
+  font-size:14px;font-weight:700;background:var(--cloud)}
+.cbadge b{color:#7c3aed}
+.hint{color:var(--ink-soft);font-size:13px;margin-top:10px}
+
+/* 로딩/상태 */
+.state{text-align:center;padding:26px 0;color:var(--ink-soft)}
+.spinner{width:44px;height:44px;border:var(--bd);border-top-color:var(--grass-base);
+  border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="cloud" viewBox="0 0 140 72">
+    <path d="M34 62 Q12 62 12 44 Q10 26 30 28 Q34 10 56 16 Q70 4 88 16 Q112 10 110 32 Q130 34 124 52 Q122 62 104 62 Z"
+      fill="#fff" stroke="#1A1A1A" stroke-width="3" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="sun" viewBox="0 0 100 100">
+    <g fill="#F0A94A" stroke="#D98A2E" stroke-width="2" stroke-linejoin="round">
+      <polygon points="42,27 58,27 50,5" transform="rotate(0 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(30 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(60 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(90 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(120 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(150 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(180 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(210 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(240 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(270 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(300 50 50)"/>
+      <polygon points="42,27 58,27 50,5" transform="rotate(330 50 50)"/>
+    </g>
+    <circle cx="50" cy="50" r="25" fill="#F3C64E" stroke="#D98A2E" stroke-width="2"/>
+  </symbol>
+  <symbol id="tree" viewBox="0 0 96 128">
+    <rect x="41" y="80" width="14" height="44" rx="7" fill="#B07A46" stroke="#875830" stroke-width="2"/>
+    <g fill="#7CB22E"><circle cx="50" cy="62" r="24"/><circle cx="66" cy="66" r="15"/><circle cx="32" cy="66" r="15"/></g>
+    <g fill="#8CC63F"><circle cx="46" cy="58" r="23"/><circle cx="30" cy="64" r="14"/><circle cx="64" cy="62" r="15"/><circle cx="37" cy="45" r="15"/><circle cx="58" cy="44" r="15"/><circle cx="47" cy="35" r="16"/></g>
+    <g fill="#A7DA5A"><circle cx="40" cy="42" r="7"/><circle cx="34" cy="54" r="6"/></g>
+  </symbol>
+  <symbol id="dog" viewBox="0 0 120 118">
+    <ellipse cx="60" cy="110" rx="42" ry="6" fill="#1A1A1A" opacity=".12"/>
+    <ellipse cx="98" cy="80" rx="11" ry="7" fill="#B5763C" stroke="#7A5230" stroke-width="2.5" transform="rotate(30 98 80)"/>
+    <ellipse cx="60" cy="80" rx="32" ry="28" fill="#EEBE79" stroke="#7A5230" stroke-width="2.5"/>
+    <rect x="42" y="86" width="15" height="28" rx="7" fill="#EEBE79" stroke="#7A5230" stroke-width="2.5"/>
+    <rect x="63" y="86" width="15" height="28" rx="7" fill="#EEBE79" stroke="#7A5230" stroke-width="2.5"/>
+    <ellipse cx="30" cy="36" rx="12" ry="20" fill="#B5763C" stroke="#7A5230" stroke-width="2.5" transform="rotate(-18 30 36)"/>
+    <ellipse cx="86" cy="36" rx="12" ry="20" fill="#B5763C" stroke="#7A5230" stroke-width="2.5" transform="rotate(18 86 36)"/>
+    <circle cx="58" cy="42" r="30" fill="#EEBE79" stroke="#7A5230" stroke-width="2.5"/>
+    <circle cx="71" cy="44" r="14" fill="#B5763C"/>
+    <circle cx="47" cy="42" r="4.5" fill="#1A1A1A"/>
+    <circle cx="69" cy="44" r="4.5" fill="#1A1A1A"/>
+    <circle cx="45.5" cy="40.5" r="1.5" fill="#fff"/>
+    <circle cx="67.5" cy="42.5" r="1.5" fill="#fff"/>
+    <ellipse cx="57" cy="55" rx="6.5" ry="5" fill="#2B2B2B"/>
+    <path d="M57 60 Q57 65 51 65 M57 60 Q57 65 63 65" stroke="#7A5230" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<svg class="deco c1" viewBox="0 0 140 72"><use href="#cloud"/></svg>
+<svg class="deco c2" viewBox="0 0 140 72"><use href="#cloud"/></svg>
+<svg class="deco c3" viewBox="0 0 140 72"><use href="#cloud"/></svg>
+<svg class="deco c4" viewBox="0 0 140 72"><use href="#cloud"/></svg>
+<svg class="deco sun" viewBox="0 0 100 100"><use href="#sun"/></svg>
+
+<svg class="deco house" viewBox="0 0 140 130">
+  <ellipse cx="70" cy="122" rx="58" ry="7" fill="#1A1A1A" opacity=".12"/>
+  <rect x="18" y="104" width="104" height="17" rx="8" fill="#9AA3AA" stroke="#1A1A1A" stroke-width="2.5"/>
+  <rect x="31" y="54" width="78" height="52" rx="6" fill="#F3EAD8" stroke="#1A1A1A" stroke-width="2.5"/>
+  <rect x="92" y="20" width="15" height="28" rx="5" fill="#E8613C" stroke="#1A1A1A" stroke-width="2.5"/>
+  <path d="M18 60 L70 16 L122 60 Z" fill="#E8613C" stroke="#1A1A1A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="44" y="66" width="21" height="25" rx="5" fill="#8FC7E3" stroke="#1A1A1A" stroke-width="2.5"/>
+  <path d="M78 106 L78 84 a11 11 0 0 1 22 0 L100 106 Z" fill="#D2552A" stroke="#1A1A1A" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="82" cy="96" r="3" fill="#F2B705" stroke="#1A1A1A" stroke-width="1.5"/>
+</svg>
+<svg class="deco dog" viewBox="0 0 120 118"><use href="#dog"/></svg>
+<svg class="deco t1" viewBox="0 0 96 128"><use href="#tree"/></svg>
+<svg class="deco t2" viewBox="0 0 96 128"><use href="#tree"/></svg>
+<svg class="deco t3" viewBox="0 0 96 128"><use href="#tree"/></svg>
+<svg class="deco t4" viewBox="0 0 96 128"><use href="#tree"/></svg>
+
+<div class="wrap">
+  <div class="header">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"
+      stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 12.5l5 5L20 6"/></svg></span>
+    <h1>맞춤법 검사기</h1>
+    <span class="sub">다음(Daum) + 바른한글 크로스체크</span>
+  </div>
+
+  <div class="card">
+    <div class="hilltop"></div>
+    <textarea id="text" placeholder="검사할 문장을 붙여넣어 보세요 ☁️">외않되 빨리 검색헤</textarea>
+    <div class="controls">
+      <div class="chips" id="langChips">
+        <button class="chip on" data-v="auto">자동</button>
+        <button class="chip" data-v="ko">한국어</button>
+        <button class="chip" data-v="en">영어</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="strict" checked> 강한 검사</label>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" id="clearBtn">지우기</button>
+      <button class="btn btn-primary" id="checkBtn">맞춤법 검사하기</button>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>검사 ① 다음(Daum) <span class="badge" id="b1">0</span></h2>
+      <div class="result" id="box1"><div class="empty">검사 전이에요.</div></div>
+    </div>
+    <div class="card">
+      <h2>검사 ② 바른한글 <span class="badge" id="b2">0</span></h2>
+      <div class="result" id="box2"><div class="empty">검사 전이에요.</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🌱 최종 검사 결과 · 교정문 &amp; 크로스체크</h2>
+    <div id="box3"><div class="empty">문장을 넣고 <b>맞춤법 검사하기</b>를 눌러 보세요.</div></div>
+  </div>
+</div>
+
+<div class="hill">
+  <svg viewBox="0 0 1440 170" preserveAspectRatio="none">
+    <path d="M0,70 C240,10 480,10 720,55 C960,100 1200,110 1440,55 L1440,170 L0,170 Z"
+      fill="url(#g)" stroke="#1A1A1A" stroke-width="3"/>
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A4C63A"/><stop offset="1" stop-color="#547E1E"/>
+    </linearGradient></defs>
+  </svg>
+</div>
+
+<script>
+let lang="auto";
+const $=s=>document.querySelector(s);
+$("#langChips").addEventListener("click",e=>{
+  const b=e.target.closest(".chip"); if(!b)return;
+  document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
+  b.classList.add("on"); lang=b.dataset.v;
+});
+$("#clearBtn").onclick=()=>{$("#text").value="";$("#text").focus();};
+$("#checkBtn").onclick=doCheck;
+
+function catColor(cat){
+  cat=cat||"";
+  if(cat.includes("spell"))return "var(--err-spell)";
+  if(cat.includes("space"))return "var(--err-space)";
+  return "var(--err-grammar)";
+}
+function esc(s){return (s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+
+function renderItems(el,items){
+  if(!items||!items.length){el.innerHTML='<div class="empty">교정할 내용이 없습니다 🌿</div>';return;}
+  el.innerHTML=items.map(it=>{
+    const col=catColor(it.category);
+    const sug=(it.suggestions&&it.suggestions.length)?it.suggestions.join(" / "):"(제안 없음)";
+    const msg=it.message?`<div class="msg">${esc(it.message)}</div>`:"";
+    return `<div class="item"><span class="dot" style="border-color:${col};background:${col}"></span>
+      <div class="body"><span class="org" style="color:${col};text-decoration-color:${col}">${esc(it.original)}</span>
+      <span class="arrow">→</span><span class="sug">${esc(sug)}</span>${msg}</div></div>`;
+  }).join("");
+}
+
+async function doCheck(){
+  const text=$("#text").value.trim();
+  if(!text){alert("검사할 문장을 입력하세요.");return;}
+  const btn=$("#checkBtn"); btn.disabled=true; btn.textContent="검사 중…";
+  const loading='<div class="state"><div class="spinner"></div>구름 사이로 문장을 살펴보는 중…</div>';
+  $("#box1").innerHTML=loading; $("#box2").innerHTML=loading;
+  $("#box3").innerHTML=loading;
+  try{
+    const r=await fetch("/api/check",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text,lang,strict:$("#strict").checked})});
+    const d=await r.json();
+    if(d.error)throw new Error(d.error);
+    render(d);
+  }catch(e){
+    $("#box3").innerHTML='<div class="empty">오류가 발생했어요: '+esc(e.message)+'</div>';
+    $("#box1").innerHTML=""; $("#box2").innerHTML="";
+  }finally{ btn.disabled=false; btn.textContent="맞춤법 검사하기"; }
+}
+
+function render(d){
+  if(d.lang==="en"){
+    const lt=d.languagetool||[];
+    $("#b1").textContent=lt.length; $("#b2").textContent=0;
+    renderItems($("#box1"),lt);
+    $("#box2").innerHTML='<div class="empty">영어는 LanguageTool만 사용해요.</div>';
+    $("#box3").innerHTML=finalHTML(d.fixed, "Corrected", null);
+    bindCopy(d.fixed); return;
+  }
+  const daum=d.daum||[], pnu=d.pnu||[];
+  $("#b1").textContent=daum.length; $("#b2").textContent=pnu.length;
+  renderItems($("#box1"),daum); renderItems($("#box2"),pnu);
+  const D=new Set(daum.map(i=>i.original)), P=new Set(pnu.map(i=>i.original));
+  const both=[...D].filter(x=>P.has(x));
+  const od=[...D].filter(x=>!P.has(x)), op=[...P].filter(x=>!D.has(x));
+  $("#box3").innerHTML=finalHTML(d.fixed,"교정문",{both,od,op});
+  bindCopy(d.fixed);
+}
+
+function finalHTML(fixed,label,cc){
+  let h=`<div class="fixed-box"><button class="btn btn-ghost copy" id="copyBtn">복사</button>
+    <span style="color:var(--ink-soft);font-size:13px">📝 ${label}</span><br>${esc(fixed)}</div>`;
+  if(cc){
+    h+=`<div class="cross">
+      <span class="cbadge">두 검사기 공통 <b>${cc.both.join(", ")||"없음"}</b></span>
+      <span class="cbadge">다음만 ${cc.od.join(", ")||"없음"}</span>
+      <span class="cbadge">바른한글만 ${cc.op.join(", ")||"없음"}</span></div>`;
+    if(cc.both.length)h+=`<div class="hint">→ 공통으로 지적된 항목은 실제 오류일 가능성이 높아요.</div>`;
+  }
+  return h;
+}
+function bindCopy(txt){
+  const b=$("#copyBtn"); if(!b)return;
+  b.onclick=()=>{navigator.clipboard.writeText(txt).then(()=>{b.textContent="복사됨!";
+    setTimeout(()=>b.textContent="복사",1200);});};
+}
+</script>
+</body>
+</html>
